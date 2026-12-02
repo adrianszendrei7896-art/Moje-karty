@@ -74,6 +74,7 @@ h1{font-size:30px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02e
 .fhead .mono{width:36px;height:36px;font-size:17px}
 .face .nm{font-weight:700;font-size:24px;margin:0;flex:1;letter-spacing:-.01em}
 .plate{position:relative;background:#fff;border-radius:16px;padding:20px 16px 14px;color:#111;text-align:center}
+.plate svg:not(.qr){width:100%;height:auto;max-height:150px;display:block}
 .plate svg.qr{width:min(260px,68vw);height:auto;display:block;margin:0 auto}
 .plate .num{font-size:clamp(17px,5vw,22px);font-weight:600;letter-spacing:.14em;margin-top:10px;word-break:break-all;font-variant-numeric:tabular-nums}
 .plate img{width:100%;border-radius:10px;display:block}
@@ -120,7 +121,8 @@ textarea{min-height:120px;font:13px/1.4 ui-monospace,monospace}
   <form id="eForm">
     <label for="fName">Názov obchodu</label><input id="fName" required autocomplete="off">
     <label for="fNum">Číslo karty (pod čiarovým kódom)</label><input id="fNum" inputmode="text" autocomplete="off" placeholder="napr. 6340001234567">
-    <p class="mini">Z čísla sa vytvorí QR kód, ktorý ukážeš pri pokladni.</p>
+    <label for="fFmt">Typ kódu</label>
+    <select id="fFmt"><option value="auto">Čiarový kód (automaticky)</option><option value="qr">QR kód</option></select>
     <label>Farba</label><div class="sw" id="fSw"></div>
     <label for="fPkg">Android appka (balík) – nepovinné</label><input id="fPkg" autocomplete="off" placeholder="napr. sk.tesco.clubcard">
     <button class="btn pri" type="submit">Uložiť</button>
@@ -222,7 +224,11 @@ function qrSvg(t){
 function plate(c){
   const n=(c.num||'').trim().replace(/\s+/g,'');
   if(!n)return `<p style="margin:20px 0">Zatiaľ tu nie je číslo karty.<br>Ťukni na <b>Upraviť</b>.</p>`;
-  return qrSvg(n)+`<div class="num">${esc(n.replace(/(.{4})/g,'$1 ').trim())}</div>`;
+  let body;
+  if(c.fmt==='qr')body=qrSvg(n);
+  else if(eanOk(n))body=svgBars(ean13(n));
+  else{const b=code128(n);body=b?svgBars(b):qrSvg(n)}
+  return body+`<div class="num">${esc(n.replace(/(.{4})/g,'$1 ').trim())}</div>`;
 }
 
 /* Android: Chrome otvorí appku len cez odkaz, ktorý appka sama prijíma (App Link na web obchodu).
@@ -252,7 +258,7 @@ function swatches(){ $('fSw').innerHTML=COLORS.map(c=>`<button type="button" dat
 function openEdit(id){
   editId=id;newPhoto=null;const c=cards.find(x=>x.id===id)||{name:'',num:'',fmt:'auto',pkg:'',color:COLORS[cards.length%COLORS.length],photo:''};
   $('eTitle').textContent=id?'Upraviť – '+c.name:'Nová karta';
-  $('fName').value=c.name;$('fNum').value=c.num;$('fPkg').value=c.pkg||'';
+  $('fName').value=c.name;$('fFmt').value=c.fmt==='qr'?'qr':'auto';$('fNum').value=c.num;$('fPkg').value=c.pkg||'';
   selColor=c.color;swatches();$('eDel').style.display=id?'flex':'none';show('vEdit');
 }
 $('fSw').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){selColor=b.dataset.c;swatches()}});
@@ -260,7 +266,7 @@ $('eForm').addEventListener('submit',e=>{
   e.preventDefault();const name=$('fName').value.trim();if(!name)return;
   let c=cards.find(x=>x.id===editId);
   if(!c){c={id:'k'+Date.now(),ios:'',photo:''};cards.push(c)}
-  Object.assign(c,{name,num:$('fNum').value.trim(),fmt:'qr',pkg:$('fPkg').value.trim(),color:selColor});
+  Object.assign(c,{name,num:$('fNum').value.trim(),fmt:$('fFmt').value,pkg:$('fPkg').value.trim(),color:selColor});
   if(newPhoto)c.photo=newPhoto;
   put(c);render();if(c.num)openCard(c.id);else show('');
 });
