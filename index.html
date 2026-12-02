@@ -74,10 +74,9 @@ h1{font-size:30px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02e
 .fhead .mono{width:36px;height:36px;font-size:17px}
 .face .nm{font-weight:700;font-size:24px;margin:0;flex:1;letter-spacing:-.01em}
 .plate{position:relative;background:#fff;border-radius:16px;padding:20px 16px 14px;color:#111;text-align:center}
-.plate svg{width:100%;height:auto;max-height:150px;display:block}
+.plate svg.qr{width:min(260px,68vw);height:auto;display:block;margin:0 auto}
 .plate .num{font-size:clamp(17px,5vw,22px);font-weight:600;letter-spacing:.14em;margin-top:10px;word-break:break-all;font-variant-numeric:tabular-nums}
 .plate img{width:100%;border-radius:10px;display:block}
-#qr{display:flex;justify-content:center}#qr img,#qr canvas{width:min(240px,70vw)!important;height:auto!important}
 .hint{color:var(--mut);font-size:13px;text-align:center;margin:12px 0 0;display:flex;align-items:center;justify-content:center;gap:6px}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border-radius:18px;border:0;font-weight:700;font-size:17px;cursor:pointer;text-decoration:none;margin-top:14px;transition:transform .12s}
 .btn:active{transform:scale(.98)}
@@ -121,10 +120,7 @@ textarea{min-height:120px;font:13px/1.4 ui-monospace,monospace}
   <form id="eForm">
     <label for="fName">Názov obchodu</label><input id="fName" required autocomplete="off">
     <label for="fNum">Číslo karty (pod čiarovým kódom)</label><input id="fNum" inputmode="text" autocomplete="off" placeholder="napr. 6340001234567">
-    <label for="fFmt">Typ kódu</label>
-    <select id="fFmt"><option value="auto">Automaticky</option><option value="ean">EAN-13 (13 číslic)</option><option value="c128">Code 128</option><option value="qr">QR kód</option></select>
-    <label for="fPhoto">Alebo fotka / screenshot karty</label><input id="fPhoto" type="file" accept="image/*">
-    <p class="mini" id="photoInfo"></p>
+    <p class="mini">Z čísla sa vytvorí QR kód, ktorý ukážeš pri pokladni.</p>
     <label>Farba</label><div class="sw" id="fSw"></div>
     <label for="fPkg">Android appka (balík) – nepovinné</label><input id="fPkg" autocomplete="off" placeholder="napr. sk.tesco.clubcard">
     <button class="btn pri" type="submit">Uložiť</button>
@@ -143,6 +139,7 @@ textarea{min-height:120px;font:13px/1.4 ui-monospace,monospace}
 
 <div class="dlg" id="dlg"><div><p id="dlgTxt" style="margin:0 0 6px;font-weight:700"></p><button class="btn dng" id="dlgYes">Áno</button><button class="btn sec" id="dlgNo">Nie</button></div></div>
 
+<script src="qrcode.js"></script>
 <script>
 {
 const KEY='karty-v1';
@@ -175,10 +172,10 @@ function shade(h,p){const n=parseInt(h.slice(1),16);let r=n>>16,g=n>>8&255,b=n&2
 const grad=c=>`linear-gradient(145deg,${shade(c,.12)} 0%,${c} 45%,${shade(c,-.42)} 100%)`;
 function render(){
   $('grid').innerHTML=cards.map((c,i)=>{
-    const has=c.num||c.photo;const st=c.num?'•••• '+esc(c.num.slice(-4)):(c.photo?'Fotka karty':'+ Pridaj číslo');
+    const has=c.num;const st=c.num?'•••• '+esc(c.num.slice(-4)):'+ Pridaj číslo';
     return `<button class="tile${has?'':' empty'}" data-id="${esc(c.id)}" style="background:${grad(c.color)};--c:${c.color};--sh:${c.color}99;animation-delay:${i*40}ms"><span class="top"><span class="mono">${esc(c.name.trim().charAt(0).toUpperCase())}</span><span class="chip"></span></span><span><span class="nm">${esc(c.name)}</span><br><span class="st">${st}</span></span></button>`;
   }).join('')+`<button class="tile add" id="addT"><span class="plus">+</span>Pridať kartu</button>`;
-  const n=cards.filter(c=>c.num||c.photo).length;$('cnt').textContent=n+' z '+cards.length+' kariet pripravených';
+  const n=cards.filter(c=>c.num).length;$('cnt').textContent=n+' z '+cards.length+' kariet pripravených';
 }
 let inView=false;
 function show(v,fromPop){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));window.scrollTo(0,0);
@@ -215,64 +212,59 @@ function svgBars(bits){
   for(let i=0;i<bits.length;){if(bits[i]==='1'){let j=i;while(bits[j]==='1')j++;r+=`<rect x="${i+q}" y="0" width="${j-i}" height="60"/>`;i=j}else i++}
   return `<svg viewBox="0 0 ${w} 60" preserveAspectRatio="none" style="aspect-ratio:${w}/${Math.max(60,w*0.32)}" role="img" aria-label="Čiarový kód">${r}</svg>`;
 }
-let qrLib=null;
-function loadQR(){return qrLib||(qrLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)}))}
+function qrSvg(t){
+  if(typeof qrcode!=='function')return '<p>QR sa nepodarilo vytvoriť.</p>';
+  const q=qrcode(0,'M');q.addData(t);q.make();const n=q.getModuleCount(),m=2,W=n+m*2;let d='';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c+m} ${r+m}h1v1h-1z`;
+  return `<svg class="qr" viewBox="0 0 ${W} ${W}" shape-rendering="crispEdges" role="img" aria-label="QR kód karty"><path d="${d}" fill="#000"/></svg>`;
+}
 
 function plate(c){
   const n=(c.num||'').trim().replace(/\s+/g,'');
-  if(!n&&c.photo)return `<img src="${esc(c.photo)}" alt="Fotka karty">`;
   if(!n)return `<p style="margin:20px 0">Zatiaľ tu nie je číslo karty.<br>Ťukni na <b>Upraviť</b>.</p>`;
-  let fmt=c.fmt;if(fmt==='auto')fmt=eanOk(n)?'ean':'c128';
-  let body;
-  if(fmt==='qr')body='<div id="qr"></div>';
-  else if(fmt==='ean'&&/^\d{13}$/.test(n))body=svgBars(ean13(n));
-  else{const b=code128(n);body=b?svgBars(b):'<p>Toto číslo sa nedá zakódovať.</p>'}
-  return body+`<div class="num">${esc(n.replace(/(.{4})/g,'$1 ').trim())}</div>`+(c.photo?`<img src="${esc(c.photo)}" alt="Fotka karty" style="margin-top:12px">`:'');
+  return qrSvg(n)+`<div class="num">${esc(n.replace(/(.{4})/g,'$1 ').trim())}</div>`;
 }
 
+/* Android: Chrome otvorí appku len cez odkaz, ktorý appka sama prijíma (App Link na web obchodu).
+   Ak ho appka neprijme, Chrome pošle do Obchodu Play. */
+const WEB={'com.lidl.eci.lidlplus':'www.lidl.sk','sk.tesco.clubcard':'www.tesco.sk','de.dm.meindm.android':'www.mojadm.sk','com.kaufland.Kaufland':'www.kaufland.sk','sk.slovnaft.move':'www.slovnaftmove.sk','pl.jmpolska.clos0.mojabiedronka':'www.biedronka.pl'};
 function openLink(c){
   const name=encodeURIComponent(c.name);
   if(isIOS)return c.ios?`https://apps.apple.com/sk/app/id${encodeURIComponent(c.ios)}`:`https://apps.apple.com/sk/search?term=${name}`;
-  if(c.pkg){const play='https://play.google.com/store/apps/details?id='+encodeURIComponent(c.pkg);
-    return isAnd?`intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${c.pkg};S.browser_fallback_url=${encodeURIComponent(play)};end`:play}
+  if(c.pkg){const pkg=c.pkg.replace(/[^A-Za-z0-9._]/g,''),play='https://play.google.com/store/apps/details?id='+pkg;
+    if(!isAnd)return play;
+    const host=WEB[pkg];
+    if(host)return `intent://${host}/#Intent;scheme=https;package=${pkg};category=android.intent.category.BROWSABLE;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(play)};end`;
+    return `intent://#Intent;package=${pkg};S.browser_fallback_url=${encodeURIComponent(play)};end`}
   return `https://play.google.com/store/search?q=${name}&c=apps`;
 }
 
 function openCard(id){
   cur=cards.find(c=>c.id===id);if(!cur)return;
-  if(!cur.num&&!cur.photo){openEdit(id);return}
+  if(!cur.num){openEdit(id);return}
   $('cTitle').textContent=cur.name;$('cName').textContent=cur.name;
   $('cFace').style.background=grad(cur.color);$('cFace').style.setProperty('--sh',cur.color+'aa');$('vCard').style.setProperty('--glow',cur.color+'55');$('cMono').textContent=cur.name.trim().charAt(0).toUpperCase();$('cMono').style.setProperty('--c',cur.color);$('cPlate').innerHTML=plate(cur);
   $('cOpen').innerHTML='Otvoriť aplikáciu '+esc(cur.name)+' <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>';$('cOpen').href=openLink(cur);
   show('vCard');
-  const q=$('qr');if(q)loadQR().then(()=>{q.innerHTML='';new QRCode(q,{text:cur.num.trim(),width:480,height:480,correctLevel:QRCode.CorrectLevel.M})}).catch(()=>{q.textContent='QR sa nepodarilo načítať (treba internet).'});
 }
 
 function swatches(){ $('fSw').innerHTML=COLORS.map(c=>`<button type="button" data-c="${c}" aria-label="Farba ${c}" class="${c===selColor?'sel':''}" style="background:${c}"></button>`).join('') }
 function openEdit(id){
   editId=id;newPhoto=null;const c=cards.find(x=>x.id===id)||{name:'',num:'',fmt:'auto',pkg:'',color:COLORS[cards.length%COLORS.length],photo:''};
   $('eTitle').textContent=id?'Upraviť – '+c.name:'Nová karta';
-  $('fName').value=c.name;$('fNum').value=c.num;$('fFmt').value=c.fmt;$('fPkg').value=c.pkg||'';$('fPhoto').value='';
-  $('photoInfo').textContent=c.photo?'Fotka je uložená. Novou ju nahradíš.':'';
+  $('fName').value=c.name;$('fNum').value=c.num;$('fPkg').value=c.pkg||'';
   selColor=c.color;swatches();$('eDel').style.display=id?'flex':'none';show('vEdit');
 }
 $('fSw').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){selColor=b.dataset.c;swatches()}});
-$('fPhoto').addEventListener('change',e=>{
-  const f=e.target.files[0];if(!f)return;const img=new Image(),u=URL.createObjectURL(f);
-  img.onload=()=>{const m=800,k=Math.min(1,m/Math.max(img.width,img.height)),cv=document.createElement('canvas');
-    cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-    newPhoto=cv.toDataURL('image/jpeg',.72);if(newPhoto.length>230000)newPhoto=cv.toDataURL('image/jpeg',.45);URL.revokeObjectURL(u);$('photoInfo').textContent='Nová fotka pripravená – daj Uložiť.'};
-  img.src=u;
-});
 $('eForm').addEventListener('submit',e=>{
   e.preventDefault();const name=$('fName').value.trim();if(!name)return;
   let c=cards.find(x=>x.id===editId);
   if(!c){c={id:'k'+Date.now(),ios:'',photo:''};cards.push(c)}
-  Object.assign(c,{name,num:$('fNum').value.trim(),fmt:$('fFmt').value,pkg:$('fPkg').value.trim(),color:selColor});
+  Object.assign(c,{name,num:$('fNum').value.trim(),fmt:'qr',pkg:$('fPkg').value.trim(),color:selColor});
   if(newPhoto)c.photo=newPhoto;
-  put(c);render();if(c.num||c.photo)openCard(c.id);else show('');
+  put(c);render();if(c.num)openCard(c.id);else show('');
 });
-$('eCancel').addEventListener('click',()=>{const c=cards.find(x=>x.id===editId);if(c&&(c.num||c.photo))openCard(c.id);else show('')});
+$('eCancel').addEventListener('click',()=>{const c=cards.find(x=>x.id===editId);if(c&&c.num)openCard(c.id);else show('')});
 
 let dlgCb=null;
 function ask(t,cb){$('dlgTxt').textContent=t;dlgCb=cb;$('dlg').classList.add('on')}
