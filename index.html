@@ -138,6 +138,7 @@ textarea{min-height:120px;font:13px/1.4 ui-monospace,monospace}
 
 <div class="dlg" id="dlg"><div><p id="dlgTxt" style="margin:0 0 6px;font-weight:700"></p><button class="btn dng" id="dlgYes">Áno</button><button class="btn sec" id="dlgNo">Nie</button></div></div>
 
+<script src="pdf417.min.js"></script>
 <script>
 {
 const KEY='karty-v1';
@@ -210,10 +211,17 @@ function svgBars(bits){
   for(let i=0;i<bits.length;){if(bits[i]==='1'){let j=i;while(bits[j]==='1')j++;r+=`<rect x="${i+q}" y="0" width="${j-i}" height="60"/>`;i=j}else i++}
   return `<svg viewBox="0 0 ${w} 60" preserveAspectRatio="none" style="aspect-ratio:${w}/${Math.max(60,w*0.32)}" role="img" aria-label="Čiarový kód">${r}</svg>`;
 }
+const isBied=c=>c.id==='biedronka'||/biedronka/i.test(c.name||'');
 function plate(c){
   const n=(c.num||'').trim().replace(/\s+/g,'');
   if(!n)return `<p style="margin:20px 0">Zatiaľ tu nie je číslo karty.<br>Ťukni na <b>Upraviť</b>.</p>`;
   let body;
+  if(isBied(c)&&/^[\d,]+$/.test(n)){
+    /* Biedronka pokladňa číta PDF417 kód v tvare 9,<číslo karty>,,,0,0 (ako v ich appke) */
+    const num=n.includes(',')?(n.split(',')[1]||n):n, data=n.includes(',')?n:`9,${n},,,0,0`;
+    try{body=window.makePdf417(data).replace('<svg ','<svg role="img" aria-label="Kód PDF417" shape-rendering="crispEdges" ')}catch(e){body='<p>Kód sa nepodarilo vytvoriť.</p>'}
+    return body+`<div class="num">${esc(num)}</div>`;
+  }
   if(eanOk(n))body=svgBars(ean13(n));
   else{const b=code128(n);body=b?svgBars(b):'<p>Toto číslo sa nedá zakódovať.</p>'}
   return body+`<div class="num">${esc(n.replace(/(.{4})/g,'$1 ').trim())}</div>`;
