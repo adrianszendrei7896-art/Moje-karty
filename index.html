@@ -75,7 +75,8 @@ h1{font-size:30px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02e
 .face .nm{font-weight:700;font-size:24px;margin:0;flex:1;letter-spacing:-.01em}
 .plate{position:relative;background:#fff;border-radius:16px;padding:20px 16px 14px;color:#111;text-align:center}
 .plate svg:not(.qr){width:100%;height:auto;max-height:150px;display:block}
-.plate .num{font-size:clamp(17px,5vw,22px);font-weight:600;letter-spacing:.14em;margin-top:10px;word-break:break-all;font-variant-numeric:tabular-nums}
+.plate .num{font-size:clamp(15px,4.6vw,22px);font-weight:600;letter-spacing:.08em;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:clip;font-variant-numeric:tabular-nums}
+.plate .num.long{font-size:clamp(13px,4vw,20px);letter-spacing:.04em}
 .plate img{width:100%;border-radius:10px;display:block}
 .hint{color:var(--mut);font-size:13px;text-align:center;margin:12px 0 0;display:flex;align-items:center;justify-content:center;gap:6px}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border-radius:18px;border:0;font-weight:700;font-size:17px;cursor:pointer;text-decoration:none;margin-top:14px;transition:transform .12s}
@@ -145,15 +146,21 @@ const KEY='karty-v1';
 const COLORS=['#0a7a3e','#00539f','#e10915','#0050aa','#1b2c6b','#d6001c','#f39200','#6b2fa3','#00857c','#333840'];
 const DEF=[
  {id:'slovnaft',name:'Slovnaft',color:'#0a7a3e',pkg:'sk.slovnaft.move',ios:'1643924171'},
- {id:'tesco',name:'Tesco',color:'#00539f',pkg:'sk.tesco.clubcard',ios:'994507653'},
+ {id:'tesco',name:'Tesco',color:'#00539f',pkg:'sk.tesco.clubcard',ios:'994507653',num:'634009506002470899'},
  {id:'kaufland',name:'Kaufland',color:'#e10915',pkg:'com.kaufland.Kaufland',ios:'1087780386'},
  {id:'lidl',name:'Lidl',color:'#0050aa',pkg:'com.lidl.eci.lidlplus',ios:'1238611143'},
  {id:'dm',name:'dm',color:'#1b2c6b',pkg:'de.dm.meindm.android',ios:'1186271926'},
  {id:'biedronka',name:'Biedronka',color:'#d6001c',pkg:'pl.jmpolska.clos0.mojabiedronka',ios:'1586839342'}
 ].map(c=>({num:'',fmt:'auto',photo:'',...c}));
+const TESCO_NUM='634009506002470899';
 let cards, canStore=true, cur=null, editId=null, selColor=COLORS[0], newPhoto=null;
 try{cards=JSON.parse(localStorage.getItem(KEY))}catch(e){canStore=false}
 if(!Array.isArray(cards))cards=DEF.map(c=>({...c}));
+/* jednorazová oprava: správne číslo Tesco Clubcard (Code 128, overené zo screenshotu appky Clubcard) */
+try{if(localStorage.getItem('tescoFix1')!=='1'){
+  let t=cards.find(c=>c.id==='tesco')||cards.find(c=>/tesco/i.test(c.name||''));
+  if(t){t.num=TESCO_NUM;t.fmt='auto'}else cards.splice(1,0,{...DEF[1]});
+  localStorage.setItem(KEY,JSON.stringify(cards));localStorage.setItem('tescoFix1','1')}}catch(e){}
 try{localStorage.setItem(KEY+'-t','1')}catch(e){canStore=false}
 if(!canStore)document.getElementById('warn').style.display='block';
 const cache=()=>{try{localStorage.setItem(KEY,JSON.stringify(cards))}catch(e){}};
@@ -224,7 +231,7 @@ function plate(c){
   }
   if(eanOk(n))body=svgBars(ean13(n));
   else{const b=code128(n);body=b?svgBars(b):'<p>Toto číslo sa nedá zakódovať.</p>'}
-  return body+`<div class="num">${esc(n.replace(/(.{4})/g,'$1 ').trim())}</div>`;
+  return body+`<div class="num${n.length>16?' long':''}">${esc(n.replace(/(.{4})/g,'$1 ').trim())}</div>`;
 }
 
 /* Android: Chrome otvorí appku len cez odkaz, ktorý appka sama prijíma (App Link na web obchodu).
